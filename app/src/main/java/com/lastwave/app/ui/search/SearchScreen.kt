@@ -598,7 +598,7 @@ fun SearchScreen(
                                                 mediaType = if (state.tab == SearchTab.PODCASTS) {
                                                     com.lastwave.app.playback.MediaType.PODCAST_EPISODE
                                                 } else {
-                                                    com.lastwave.app.playback.MediaType.MUSIC
+                                                    com.lastwave.app.playback.MediaType.SONG
                                                 },
                                             )
                                         } else null

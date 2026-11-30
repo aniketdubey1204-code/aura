@@ -2923,7 +2923,7 @@ private fun FullPlayer(
                                         modifier = Modifier.size(44.dp),
                                     ) {
                                         Icon(
-                                            androidx.compose.material.icons.Icons.Filled.Devices,
+                                            androidx.compose.material.icons.Icons.Filled.SpeakerPhone,
                                             contentDescription = "Switch device",
                                             modifier = Modifier.size(20.dp),
                                         )
