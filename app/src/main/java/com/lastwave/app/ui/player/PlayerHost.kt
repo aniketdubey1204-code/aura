@@ -74,6 +74,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.filled.SpeakerPhone
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -2923,7 +2924,7 @@ private fun FullPlayer(
                                         modifier = Modifier.size(44.dp),
                                     ) {
                                         Icon(
-                                            androidx.compose.material.icons.Icons.Filled.SpeakerPhone,
+                                            Icons.Filled.SpeakerPhone,
                                             contentDescription = "Switch device",
                                             modifier = Modifier.size(20.dp),
                                         )
