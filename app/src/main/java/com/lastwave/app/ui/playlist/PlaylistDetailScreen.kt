@@ -1111,6 +1111,12 @@ fun PlaylistDetailScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 menuTarget = track
                             },
+                            onPlayNext = if (!reorderEnabled) {
+                                { musicPlayer.playNext(track.toPlayableTrack()) }
+                            } else null,
+                            onAddToQueue = if (!reorderEnabled) {
+                                { musicPlayer.addToQueue(track.toPlayableTrack()) }
+                            } else null,
                             dragHandle = if (!reorderEnabled) {
                                 null
                             } else {
@@ -1693,6 +1699,8 @@ private fun NativeTrackRow(
     isPlaying: Boolean,
     onClick: () -> Unit,
     onMenu: () -> Unit,
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
     dragHandle: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1704,6 +1712,8 @@ private fun NativeTrackRow(
         position = position,
         isPlaying = isPlaying,
         onClick = onClick,
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
         modifier = modifier,
         leading = {
             Box(modifier = Modifier.size(52.dp)) {

@@ -587,6 +587,27 @@ fun SearchScreen(
                                             playbackState.current?.title.equals(item.name, ignoreCase = true) &&
                                             (item.artist.isNullOrBlank() || playbackState.current?.artist.equals(item.artist, ignoreCase = true))
 
+                                        val isSwipeableTrack = state.tab == SearchTab.TRACKS || state.tab == SearchTab.PODCASTS
+                                        val playableSwipeTrack = if (isSwipeableTrack) {
+                                            com.lastwave.app.playback.PlayableTrack(
+                                                title = item.name,
+                                                artist = item.artist.orEmpty(),
+                                                album = item.subtitle,
+                                                artworkUrl = item.artworkUrl,
+                                                videoId = item.videoId,
+                                                mediaType = if (state.tab == SearchTab.PODCASTS) {
+                                                    com.lastwave.app.playback.MediaType.PODCAST_EPISODE
+                                                } else {
+                                                    com.lastwave.app.playback.MediaType.MUSIC
+                                                },
+                                            )
+                                        } else null
+
+                                        com.lastwave.app.ui.common.SwipeToQueueRow(
+                                            trackTitle = item.name,
+                                            onPlayNext = playableSwipeTrack?.let { t -> { musicPlayer.playNext(t) } },
+                                            onAddToQueue = playableSwipeTrack?.let { t -> { musicPlayer.addToQueue(t) } },
+                                        ) {
                                         SearchResultRow(
                                             item = item,
                                             tab = state.tab,
@@ -613,6 +634,7 @@ fun SearchScreen(
                                                 }
                                             },
                                         )
+                                        }
                                     }
                                 }
                             }

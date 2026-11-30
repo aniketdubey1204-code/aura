@@ -349,19 +349,33 @@ fun HomeScreen(
                             Box {
                                 when (row) {
                                     is HomeRow.DateHeader -> DateHeaderRow(row.label)
-                                    is HomeRow.Track -> TrackRow(
-                                        track = row.track,
-                                        badge = row.badge,
-                                        onClick = {
-                                            musicPlayer.playQueue(
-                                                tracks = playbackQueue,
-                                                startIndex = playbackIndexByRow[rowIndex],
-                                                sourceLabel = "Home",
+                                    is HomeRow.Track -> {
+                                        val swipeTrack = com.lastwave.app.playback.PlayableTrack(
+                                            title = row.track.name,
+                                            artist = row.track.artist,
+                                            artworkUrl = row.track.artworkUrl,
+                                            videoId = row.track.videoId,
+                                        )
+                                        com.lastwave.app.ui.common.SwipeToQueueRow(
+                                            trackTitle = row.track.name,
+                                            onPlayNext = { musicPlayer.playNext(swipeTrack) },
+                                            onAddToQueue = { musicPlayer.addToQueue(swipeTrack) },
+                                        ) {
+                                            TrackRow(
+                                                track = row.track,
+                                                badge = row.badge,
+                                                onClick = {
+                                                    musicPlayer.playQueue(
+                                                        tracks = playbackQueue,
+                                                        startIndex = playbackIndexByRow[rowIndex],
+                                                        sourceLabel = "Home",
+                                                    )
+                                                },
+                                                onLongClick = { miniTrayRowIndex = rowIndex },
+                                                onMenuClick = { menuTrack = row.track },
                                             )
-                                        },
-                                        onLongClick = { miniTrayRowIndex = rowIndex },
-                                        onMenuClick = { menuTrack = row.track },
-                                    )
+                                        }
+                                    }
                                     is HomeRow.Album -> AlbumRow(
                                         album = row.album,
                                         badge = row.badge,

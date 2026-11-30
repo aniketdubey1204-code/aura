@@ -260,12 +260,37 @@ private fun PlaylistContent(
             items = playlist.tracks,
             key = { index, track -> "${track.videoId}:$index" },
         ) { index, track ->
+            val musicPlayer = com.lastwave.app.ui.player.LocalMusicPlayer.current
             ExpressiveGroupTrackRow(
                 title = track.title,
                 subtitle = track.artistAndAlbum(),
                 position = groupPositionFor(index, playlist.tracks.size),
                 onClick = { onPlay(index) },
                 onLongClick = { miniTrayIndex = index },
+                onPlayNext = {
+                    musicPlayer.playNext(
+                        PlayableTrack(
+                            title = track.title,
+                            artist = track.artist,
+                            album = track.album,
+                            artworkUrl = track.artworkUrl,
+                            videoId = track.videoId,
+                            durationMs = track.durationSeconds?.let { it * 1000L },
+                        ),
+                    )
+                },
+                onAddToQueue = {
+                    musicPlayer.addToQueue(
+                        PlayableTrack(
+                            title = track.title,
+                            artist = track.artist,
+                            album = track.album,
+                            artworkUrl = track.artworkUrl,
+                            videoId = track.videoId,
+                            durationMs = track.durationSeconds?.let { it * 1000L },
+                        ),
+                    )
+                },
                 modifier = Modifier.padding(horizontal = 16.dp),
                 leading = {
                     ArtworkImage(

@@ -334,6 +334,10 @@ val LocalMusicPlayer = staticCompositionLocalOf<MusicPlayer> {
     error("MusicPlayer is only available inside PlayerHost")
 }
 
+val LocalAuraConnectManager = staticCompositionLocalOf<com.lastwave.app.playback.connect.AuraConnectManager?> {
+    null
+}
+
 val LocalAddToPlaylist = staticCompositionLocalOf<(PlayableTrack) -> Unit> {
     error("Add-to-playlist is only available inside PlayerHost")
 }
@@ -359,6 +363,7 @@ class PlayerViewModel @Inject constructor(
     private val trackLikeController: com.lastwave.app.data.playlist.TrackLikeController,
     private val downloadManager: com.lastwave.app.data.download.TrackDownloadManager,
     private val routeNavigator: com.lastwave.app.ui.navigation.AppRouteNavigator,
+    val auraConnectManager: com.lastwave.app.playback.connect.AuraConnectManager,
 ) : ViewModel() {
     val navEvents = navigator.events
     val state = player.state
@@ -956,6 +961,7 @@ fun PlayerHost(
     }
     CompositionLocalProvider(
         LocalMusicPlayer provides viewModel.player,
+        LocalAuraConnectManager provides viewModel.auraConnectManager,
         LocalAddToPlaylist provides requestAddToPlaylist,
         LocalMiniPlayerScrollClearance provides if (state.current != null && !settings.buttonNowPlayingEnabled && !hideMiniPlayer) 98.dp else 0.dp,
         LocalBottomNavSlot provides bottomNavSlot,
@@ -2319,6 +2325,8 @@ private fun FullPlayer(
     var showSignalPath by remember { mutableStateOf(false) }
     var showAudioControls by remember { mutableStateOf(false) }
     var showAutoEq by remember { mutableStateOf(false) }
+    var showHandoffSheet by remember { mutableStateOf(false) }
+    val auraConnectManager = LocalAuraConnectManager.current
     val signalPath by player.signalPath.collectAsStateWithLifecycle()
     val usbDac by player.usbDacState.collectAsStateWithLifecycle()
     var isArtworkDragging by remember(track.videoId, track.title) { mutableStateOf(false) }
@@ -2898,6 +2906,26 @@ private fun FullPlayer(
                                             Icons.Filled.Timer,
                                             contentDescription = stringResource(com.lastwave.app.R.string.player_lyrics_offset_cd),
                                             modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+                                if (auraConnectManager != null) {
+                                    LiquidGlassSurface(
+                                        onClick = { showHandoffSheet = true },
+                                        shape = CircleShape,
+                                        color = liquidGlassContainerColor(Color.White.copy(alpha = 0.14f)),
+                                        contentColor = Color.White.copy(alpha = 0.94f),
+                                        glassModifier = Modifier.liquidGlassChrome(
+                                            CircleShape,
+                                            LocalLiquidGlass.current,
+                                            LiquidGlassPreset.FloatingControls,
+                                        ),
+                                        modifier = Modifier.size(44.dp),
+                                    ) {
+                                        Icon(
+                                            androidx.compose.material.icons.Icons.Filled.Devices,
+                                            contentDescription = "Switch device",
+                                            modifier = Modifier.size(20.dp),
                                         )
                                     }
                                 }
@@ -3623,6 +3651,13 @@ private fun FullPlayer(
             currentMs = lyricsOffsetMs,
             onSelect = onSetLyricsOffsetMs,
             onDismiss = { showLyricsOffsetDialog = false },
+        )
+    }
+    if (showHandoffSheet && auraConnectManager != null) {
+        AuraHandoffSheet(
+            connectManager = auraConnectManager,
+            hasLocalTrack = state.current != null,
+            onDismiss = { showHandoffSheet = false },
         )
     }
     if (showSignalPath) {

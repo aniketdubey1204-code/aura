@@ -60,8 +60,8 @@ android {
         applicationId = "com.lastwave.app"
         minSdk = (project.findProperty("minSdk") as? String)?.toIntOrNull() ?: 29
         targetSdk = 35
-        versionCode = 43
-        versionName = "1.0.11"
+        versionCode = 44
+        versionName = "1.0.12"
 
         (project.findProperty("targetAbis") as? String)?.let { prop ->
             ndk {

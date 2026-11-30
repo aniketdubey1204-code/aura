@@ -2410,6 +2410,42 @@ class MusicPlayer @Inject constructor(
         )
     }
 
+    /**
+     * Loads a queue handed off from another Aura device (e.g. Desktop) and seeks
+     * directly to [startPositionMs] so playback continues mid-song.
+     */
+    fun handoffQueue(
+        tracks: List<PlayableTrack>,
+        startIndex: Int = 0,
+        startPositionMs: Long = 0L,
+        autoPlay: Boolean = true,
+        sourceLabel: String = "Aura Connect",
+    ) {
+        if (tracks.isEmpty()) return
+        disableRadioQueue()
+        disableDiscoverQueue()
+        pendingRestoredSession = null
+        playRequest?.cancel()
+        queueEnrichmentJob?.cancel()
+        unavailableSkipJob?.cancel()
+        unavailableMediaIds.clear()
+        unavailableAttemptCounts.clear()
+        playHistory.clear()
+        latePreloadKey = null
+        lastPreloadRetryMs = 0L
+        val selectedIndex = startIndex.coerceIn(tracks.indices)
+        startResolvedQueuePlayback(
+            tracks = tracks,
+            selectedIndex = selectedIndex,
+            startPositionMs = startPositionMs.coerceAtLeast(0L),
+            sourceLabel = sourceLabel,
+            endlessDiscover = false,
+        )
+        if (!autoPlay) {
+            onMain { pause() }
+        }
+    }
+
     fun playDiscoverQueue(tracks: List<PlayableTrack>, startIndex: Int = 0) {
         disableRadioQueue()
         playQueueInternal(tracks, startIndex, endlessDiscover = true, sourceLabel = "Discover", startShuffled = false)
