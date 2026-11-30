@@ -112,11 +112,7 @@ class ChunkedRangeDataSource(
         }
 
         if (currentChunkRemaining <= 0) {
-            try {
-                openNextChunk()
-            } catch (_: Exception) {
-                return C.RESULT_END_OF_INPUT
-            }
+            openNextChunkWithRetry()
             if (!isCurrentChunkOpen || currentChunkRemaining <= 0) {
                 return C.RESULT_END_OF_INPUT
             }
@@ -128,22 +124,47 @@ class ChunkedRangeDataSource(
             if (requestedLength != C.LENGTH_UNSET.toLong() && bytesReadTotal >= requestedLength) {
                 return C.RESULT_END_OF_INPUT
             }
-            try {
-                openNextChunk()
-            } catch (_: Exception) {
-                return C.RESULT_END_OF_INPUT
-            }
+            openNextChunkWithRetry()
             if (!isCurrentChunkOpen || currentChunkRemaining <= 0) {
                 return C.RESULT_END_OF_INPUT
             }
             val nextBytesToRead = minOf(length.toLong(), currentChunkRemaining).toInt()
-            return upstream.read(buffer, offset, nextBytesToRead)
+            val nextBytesRead = upstream.read(buffer, offset, nextBytesToRead)
+            if (nextBytesRead > 0) {
+                currentPosition += nextBytesRead
+                bytesReadTotal += nextBytesRead
+                currentChunkRemaining -= nextBytesRead
+            }
+            return nextBytesRead
         }
 
-        currentPosition += bytesRead
-        bytesReadTotal += bytesRead
-        currentChunkRemaining -= bytesRead
+        if (bytesRead > 0) {
+            currentPosition += bytesRead
+            bytesReadTotal += bytesRead
+            currentChunkRemaining -= bytesRead
+        }
         return bytesRead
+    }
+
+    private fun openNextChunkWithRetry() {
+        var lastError: Exception? = null
+        for (attempt in 0..MAX_SUBSEQUENT_CHUNK_RETRIES) {
+            try {
+                openNextChunk()
+                return
+            } catch (error: Exception) {
+                lastError = error
+                if (attempt < MAX_SUBSEQUENT_CHUNK_RETRIES) {
+                    try {
+                        Thread.sleep(SUBSEQUENT_CHUNK_RETRY_DELAY_MS)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        throw error
+                    }
+                }
+            }
+        }
+        if (lastError != null) throw lastError
     }
 
     override fun getUri(): Uri? = upstream.uri
@@ -158,6 +179,8 @@ class ChunkedRangeDataSource(
     }
 
     companion object {
-        const val DEFAULT_CHUNK_SIZE = 1024 * 1024L // 1 MB chunk (within ~512 KB–2 MB)
+        const val DEFAULT_CHUNK_SIZE = 512 * 1024L // 512 KB bounded chunks avoid YouTube mid-stream throttling
+        private const val MAX_SUBSEQUENT_CHUNK_RETRIES = 2
+        private const val SUBSEQUENT_CHUNK_RETRY_DELAY_MS = 150L
     }
 }

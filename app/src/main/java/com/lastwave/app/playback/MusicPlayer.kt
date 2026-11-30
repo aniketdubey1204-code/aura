@@ -722,6 +722,7 @@ class MusicPlayer @Inject constructor(
             .dns(com.lastwave.app.data.network.Ipv4FirstDnsResolver())
             .connectTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
@@ -1412,7 +1413,7 @@ class MusicPlayer @Inject constructor(
                 /* minBufferMs = */ if (handleAudioFocus) 45_000 else 15_000,
                 /* maxBufferMs = */ if (handleAudioFocus) 120_000 else 30_000,
                 /* bufferForPlaybackMs = */ 250,
-                /* bufferForPlaybackAfterRebufferMs = */ 500,
+                /* bufferForPlaybackAfterRebufferMs = */ 1_500,
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .setBackBuffer(15_000, true)
@@ -9027,9 +9028,9 @@ class MusicPlayer @Inject constructor(
         const val NEXT_TRACK_PREFETCH_DELAY_MS = 500L
         /** Delayed start keeps current-track caching off the startup path. */
         const val CURRENT_TRACK_CACHE_START_DELAY_MS = 6_000L
-        /** Bounded windows: progressive ahead-cache, never a full predownload. */
-        const val CURRENT_TRACK_CACHE_CHUNK_BYTES = 2L * 1024 * 1024
-        const val CURRENT_TRACK_CACHE_CHUNK_DELAY_MS = 500L
+        /** Bounded windows aligned to [ChunkedRangeDataSource.DEFAULT_CHUNK_SIZE]. */
+        const val CURRENT_TRACK_CACHE_CHUNK_BYTES = 512L * 1024
+        const val CURRENT_TRACK_CACHE_CHUNK_DELAY_MS = 250L
         /** Safety cap so one hi-res FLAC cannot fill the whole stream cache. */
         const val CURRENT_TRACK_CACHE_MAX_BYTES = 48L * 1024 * 1024
         const val CURRENT_TRACK_CACHE_MAX_SKIP_WINDOWS = 64
