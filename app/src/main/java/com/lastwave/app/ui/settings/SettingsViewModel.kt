@@ -3,6 +3,7 @@ package com.lastwave.app.ui.settings
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.first
 import com.lastwave.app.data.backup.BackupRepository
 import com.lastwave.app.data.backup.RestoreResult
 import com.lastwave.app.data.generate.GenerateRepository
@@ -520,7 +521,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     private suspend fun completePendingLastFmToken(token: String) {
-        val stored = sessionPreferences.awaitLoadedSession()
+        val stored = sessionPreferences.session.first { it.isLoaded }
         if (!stored.hasApiKey) return
         if (!authCallback.consumeIfPending(token)) return
         _lastFmConnecting.value = true

@@ -167,6 +167,7 @@ import com.lastwave.app.ui.theme.rememberLayerBackdrop
 import com.lastwave.app.ui.theme.isLiquidGlassBackdropSupported
 import com.lastwave.app.ui.theme.liquidGlassSource
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import io.github.fletchmckee.liquid.liquefiable
@@ -188,8 +189,7 @@ class MainShellViewModel @Inject constructor(
     val updateInfo = appUpdateManager.updateInfo
     val ytConnection = ytAuthManager.connection
     val settings = settingsPreferences.settings
-    val spotifyPhotoUrl: kotlinx.coroutines.flow.StateFlow<String?> = spotifyPreferences.photoUrl
-        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
+    val spotifyPhotoUrl: kotlinx.coroutines.flow.Flow<String?> = spotifyPreferences.photoUrl
 
     init {
         viewModelScope.launch {
@@ -208,7 +208,7 @@ class MainShellViewModel @Inject constructor(
                 token ?: return@collect
                 // Give SettingsViewModel / AuthViewModel a moment to claim it first when active.
                 kotlinx.coroutines.delay(250L)
-                val stored = sessionPreferences.awaitLoadedSession()
+                val stored = sessionPreferences.session.first { it.isLoaded }
                 if (!stored.hasApiKey) return@collect
                 if (lastFmAuthCallback.consumeIfPending(token)) {
                     val result = authRepository.completeWebAuth(token)
@@ -331,7 +331,7 @@ fun MainShell(
     var customDurationText by remember { mutableStateOf("") }
     val ytConnection by mainShellViewModel.ytConnection.collectAsStateWithLifecycle()
     val settings by mainShellViewModel.settings.collectAsStateWithLifecycle(initialValue = null)
-    val spotifyPhotoUrl by mainShellViewModel.spotifyPhotoUrl.collectAsStateWithLifecycle()
+    val spotifyPhotoUrl by mainShellViewModel.spotifyPhotoUrl.collectAsStateWithLifecycle(initialValue = null)
     val fallbackAvatarUrl = ytConnection.photoUrl?.takeIf { ytConnection.isConnected && it.isNotBlank() }
         ?: spotifyPhotoUrl?.takeIf { it.isNotBlank() }
     var promptDismissedThisSession by rememberSaveable { mutableStateOf(false) }
