@@ -42,7 +42,7 @@ import com.lastwave.app.ui.theme.Backdrop
 import com.lastwave.app.ui.theme.LocalIsDarkTheme
 import com.lastwave.app.ui.theme.LocalLiquidGlass
 import com.lastwave.app.ui.theme.isLiquidGlassBackdropSupported
-import com.lastwave.app.ui.theme.headerLiquidGlass
+import com.lastwave.app.ui.theme.liquidGlass
 import com.lastwave.app.ui.theme.liquidGlassSource
 import com.lastwave.app.ui.theme.rememberLayerBackdrop
 
@@ -128,9 +128,10 @@ fun ExpressiveHeader(
                 .fillMaxWidth()
                 .then(
                     if (useGlass && effectiveBackdrop != null) {
-                        Modifier.headerLiquidGlass(
+                        Modifier.liquidGlass(
                             backdrop = effectiveBackdrop,
                             shape = HeaderShape,
+                            interactive = false,
                         )
                     } else {
                         Modifier

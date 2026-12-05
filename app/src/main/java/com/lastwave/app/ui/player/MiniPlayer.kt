@@ -466,7 +466,12 @@ internal fun MiniPlayer(
                 shadowElevation = 0.dp,
                 modifier = Modifier.fillMaxWidth().then(
                     if (backdrop != null) {
-                        Modifier.liquidGlass(backdrop, luminance, shape)
+                        Modifier.liquidGlass(
+                            backdrop = backdrop,
+                            layer = androidx.compose.ui.graphics.rememberGraphicsLayer(),
+                            luminanceAnimation = luminance,
+                            shape = shape,
+                        )
                     } else Modifier
                 )
                 .clickable(interactionSource = barInteraction, indication = null, onClick = onExpand),

@@ -1577,9 +1577,7 @@ class InnerTubeMusicApi @Inject constructor(
                 put("context", context("WEB_REMIX", config.clientVersion, config.visitorData, authenticated = isAuth))
                 put("videoId", videoId)
                 put("playlistId", "RDAMVM$videoId")
-                if (params.isNotBlank() && params != "wAEB") {
-                    put("params", params)
-                } else if (!isAuth) {
+                if (!isAuth) {
                     put("params", "wAEB")
                 }
                 put("isAudioOnly", true)
