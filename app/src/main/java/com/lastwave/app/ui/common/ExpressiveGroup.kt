@@ -313,6 +313,8 @@ fun ExpressiveGroupTrackRow(
     modifier: Modifier = Modifier,
     isPlaying: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
     leading: @Composable () -> Unit,
     trailing: (@Composable () -> Unit)? = null,
 ) {
@@ -322,13 +324,20 @@ fun ExpressiveGroupTrackRow(
     val shape = groupShape(position)
     val playingContainer = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
 
+    SwipeToQueueRow(
+        trackTitle = title,
+        shape = shape,
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
+        modifier = modifier,
+    ) {
     Card(
         shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = if (isPlaying) playingContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .graphicsLayer {
                 scaleX = scale
@@ -373,6 +382,7 @@ fun ExpressiveGroupTrackRow(
             }
             trailing?.invoke()
         }
+    }
     }
 }
 

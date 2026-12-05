@@ -165,7 +165,7 @@ class AuraApplication : Application(), ImageLoaderFactory {
                     .map { it.colorScheme.primary to it.colorScheme.onPrimary }
                     .distinctUntilChanged()
                     .collect {
-                        WidgetUpdater.refreshTheme(this@LastWaveApplication)
+                        WidgetUpdater.refreshTheme(this@AuraApplication)
                     }
             } catch (cancellation: CancellationException) {
                 throw cancellation

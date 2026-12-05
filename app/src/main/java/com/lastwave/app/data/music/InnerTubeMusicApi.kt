@@ -76,6 +76,9 @@ import javax.inject.Singleton
  * are therefore bootstrapped from music.youtube.com and cached instead of
  * permanently tying search to a stale build identifier.
  */
+@Volatile
+internal var innerTubeDiskCacheDir: java.io.File? = null
+
 @Singleton
 class InnerTubeMusicApi @Inject constructor(
     internal val http: OkHttpClient,
@@ -911,6 +914,32 @@ class InnerTubeMusicApi @Inject constructor(
      * and continuation token for pagination. Reuses the existing shelf parser.
      * Uses the same authenticated/guest handling with automatic fallback to guest mode on auth failure.
      */
+    fun loadCachedHomePageSnapshot(): HomePage? {
+        val dir = innerTubeDiskCacheDir ?: return null
+        val scopeHash = ytAuth.connection.value.isConnected.hashCode()
+        val file = java.io.File(dir, "yt_home_$scopeHash.json")
+        if (!file.exists()) return null
+        return runCatching {
+            val raw = file.readText()
+            if (raw.isBlank()) return@runCatching null
+            val root = json.parseToJsonElement(raw).asObject() ?: return@runCatching null
+            HomePage(
+                shelves = parseHomeShelves(root),
+                chips = parseHomeChips(root),
+                continuationToken = runCatching { parseHomeContinuationToken(root) }.getOrNull(),
+                backgroundUrl = runCatching { parseBackgroundHeroUrl(root) }.getOrNull(),
+            ).takeIf { it.shelves.isNotEmpty() }
+        }.getOrNull()
+    }
+
+    private fun saveHomeSnapshotToDisk(isAuth: Boolean, root: JsonObject) {
+        val dir = innerTubeDiskCacheDir ?: return
+        runCatching {
+            val file = java.io.File(dir, "yt_home_${isAuth.hashCode()}.json")
+            file.writeText(root.toString())
+        }
+    }
+
     suspend fun fetchHomePage(): HomePage = withContext(Dispatchers.IO) {
         val isAuth = ytAuth.connection.value.isConnected
         val root = runCatching {
@@ -925,6 +954,9 @@ class InnerTubeMusicApi @Inject constructor(
         val chips = runCatching { parseHomeChips(root) }.getOrDefault(emptyList())
         val continuationToken = runCatching { parseHomeContinuationToken(root) }.getOrNull()
         val backgroundUrl = runCatching { parseBackgroundHeroUrl(root) }.getOrNull()
+        if (shelves.isNotEmpty()) {
+            saveHomeSnapshotToDisk(isAuth, root)
+        }
 
         HomePage(
             shelves = shelves,

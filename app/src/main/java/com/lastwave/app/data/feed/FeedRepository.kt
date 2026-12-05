@@ -158,6 +158,34 @@ class FeedRepository @Inject constructor(
         val podcastsEnabled = settingsSnapshot.podcastsEnabled
         val cacheKey = "${username.orEmpty()}|$connectionPre|podcasts=$podcastsEnabled|rec=${settingsSnapshot.recommendationSource.id}"
         val previous = cached?.takeIf { it.first == cacheKey }?.second
+        if (previous != null) {
+            onUpdate(previous)
+        } else {
+            val diskHome = withContext(Dispatchers.IO) {
+                runCatching { innerTube.loadCachedHomePageSnapshot() }.getOrNull()
+            }
+            if (diskHome != null && diskHome.shelves.isNotEmpty()) {
+                val snapshotPicks = diskHome.shelves
+                    .flatMap { it.items }
+                    .filterIsInstance<HomeShelfItem.Track>()
+                    .map { it.track }
+                    .distinctBy { it.videoId.ifBlank { it.title } }
+                    .take(18)
+                onUpdate(
+                    FeedData(
+                        isYtConnected = connectionPre.isConnected,
+                        ytAccountName = connectionPre.accountName.takeIf { connectionPre.isConnected },
+                        userName = username,
+                        hasYtRecommendations = snapshotPicks.isNotEmpty(),
+                        hasPersonalContent = snapshotPicks.isNotEmpty(),
+                        nativeShelves = diskHome.shelves,
+                        homeChips = diskHome.chips,
+                        homeContinuationToken = diskHome.continuationToken,
+                        quickPicks = snapshotPicks,
+                    ),
+                )
+            }
+        }
         val random = kotlin.random.Random(System.nanoTime())
         val connection = connectionPre
         val isYtConnected = connection.isConnected

@@ -833,6 +833,12 @@ fun PlaylistDetailScreen(
                                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                                 menuTarget = displayTrackIndices[index] to track
                             },
+                            onPlayNext = if (!reorderEnabled) {
+                                { musicPlayer.playNext(track.toPlayableTrack()) }
+                            } else null,
+                            onAddToQueue = if (!reorderEnabled) {
+                                { musicPlayer.addToQueue(track.toPlayableTrack()) }
+                            } else null,
                             onLongClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 val safeIndex = index.coerceIn(displayTracks.indices)
@@ -1441,6 +1447,8 @@ private fun NativeTrackRow(
     onClick: () -> Unit,
     onMenu: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    onPlayNext: (() -> Unit)? = null,
+    onAddToQueue: (() -> Unit)? = null,
     dragHandle: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -1453,6 +1461,8 @@ private fun NativeTrackRow(
         isPlaying = isPlaying,
         onClick = onClick,
         onLongClick = onLongClick,
+        onPlayNext = onPlayNext,
+        onAddToQueue = onAddToQueue,
         modifier = modifier,
         leading = {
             Box(modifier = Modifier.size(52.dp)) {

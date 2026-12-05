@@ -344,6 +344,7 @@ import kotlin.math.roundToInt
 @HiltViewModel
 class PlayerViewModel @Inject constructor(
     val player: MusicPlayer,
+    val auraConnectManager: com.lastwave.app.playback.connect.AuraConnectManager,
     private val playlistRepository: PlaylistRepository,
     private val lyricsRepository: LyricsRepository,
     private val canvasRepository: com.lastwave.app.data.canvas.CanvasRepository,

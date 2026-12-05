@@ -2834,6 +2834,40 @@ class MusicPlayer @Inject constructor(
         )
     }
 
+    /**
+     * Loads a queue handed off from another Aura device (e.g. Desktop) and seeks
+     * directly to [startPositionMs] so playback continues mid-song.
+     */
+    fun handoffQueue(
+        tracks: List<PlayableTrack>,
+        startIndex: Int = 0,
+        startPositionMs: Long = 0L,
+        autoPlay: Boolean = true,
+        sourceLabel: String = "Aura Connect",
+    ) {
+        if (tracks.isEmpty()) return
+        disableRadioQueue()
+        disableDiscoverQueue()
+        pendingRestoredSession = null
+        playRequest?.cancel()
+        queueEnrichmentJob?.cancel()
+        unavailableSkipJob?.cancel()
+        unavailableMediaIds.clear()
+        unavailableAttemptCounts.clear()
+        playHistory.clear()
+        latePreloadKey = null
+        lastPreloadRetryMs = 0L
+        val selectedIndex = startIndex.coerceIn(tracks.indices)
+        startResolvedQueuePlayback(
+            tracks = tracks,
+            selectedIndex = selectedIndex,
+            startPositionMs = startPositionMs.coerceAtLeast(0L),
+            sourceLabel = sourceLabel,
+            endlessDiscover = false,
+            playWhenReady = autoPlay,
+        )
+    }
+
     internal fun startResolvedQueuePlayback(
         tracks: List<PlayableTrack>,
         selectedIndex: Int,
@@ -9278,9 +9312,9 @@ class MusicPlayer @Inject constructor(
         const val NEXT_TRACK_PREFETCH_DELAY_MS = 500L
         /** Delayed start keeps current-track caching off the startup path. */
         const val CURRENT_TRACK_CACHE_START_DELAY_MS = 6_000L
-        /** Bounded windows: progressive ahead-cache, never a full predownload. */
-        const val CURRENT_TRACK_CACHE_CHUNK_BYTES = 2L * 1024 * 1024
-        const val CURRENT_TRACK_CACHE_CHUNK_DELAY_MS = 500L
+        /** Bounded windows aligned to [ChunkedRangeDataSource.DEFAULT_CHUNK_SIZE]. */
+        const val CURRENT_TRACK_CACHE_CHUNK_BYTES = 512L * 1024
+        const val CURRENT_TRACK_CACHE_CHUNK_DELAY_MS = 250L
         /** Safety cap so one hi-res FLAC cannot fill the whole stream cache. */
         const val CURRENT_TRACK_CACHE_MAX_BYTES = 48L * 1024 * 1024
         const val CURRENT_TRACK_CACHE_MAX_SKIP_WINDOWS = 64

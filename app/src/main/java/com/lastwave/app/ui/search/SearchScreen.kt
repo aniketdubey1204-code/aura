@@ -610,6 +610,16 @@ fun SearchScreen(
                                             playbackState.current?.title.equals(item.name, ignoreCase = true) &&
                                             (item.artist.isNullOrBlank() || playbackState.current?.artist.equals(item.artist, ignoreCase = true))
 
+                                        val isSwipeableTrack = state.tab == SearchTab.TRACKS || state.tab == SearchTab.PODCASTS
+                                        val playableSwipeTrack = if (isSwipeableTrack) {
+                                            item.toPlayableTrack(podcast = state.tab == SearchTab.PODCASTS)
+                                        } else null
+
+                                        com.lastwave.app.ui.common.SwipeToQueueRow(
+                                            trackTitle = item.name,
+                                            onPlayNext = playableSwipeTrack?.let { t -> { musicPlayer.playNext(t) } },
+                                            onAddToQueue = playableSwipeTrack?.let { t -> { musicPlayer.addToQueue(t) } },
+                                        ) {
                                         SearchResultRow(
                                             item = item,
                                             tab = state.tab,
@@ -641,6 +651,7 @@ fun SearchScreen(
                                                 }
                                             },
                                         )
+                                        }
                                     }
                                 }
                             }

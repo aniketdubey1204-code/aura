@@ -343,6 +343,10 @@ val LocalAddToPlaylist = staticCompositionLocalOf<(PlayableTrack) -> Unit> {
     error("Add-to-playlist is only available inside PlayerHost")
 }
 
+val LocalAuraConnectManager = staticCompositionLocalOf<com.lastwave.app.playback.connect.AuraConnectManager> {
+    error("AuraConnectManager is only available inside PlayerHost")
+}
+
 /**
  * Extra list-end clearance needed while the collapsed player overlays a
  * screen. The Material 3 bar is about 86dp tall; 88dp clears it without
@@ -551,6 +555,7 @@ fun PlayerHost(
     CompositionLocalProvider(
         LocalMusicPlayer provides viewModel.player,
         LocalAddToPlaylist provides requestAddToPlaylist,
+        LocalAuraConnectManager provides viewModel.auraConnectManager,
         LocalMiniPlayerScrollClearance provides if (state.current != null && !settings.buttonNowPlayingEnabled && !hideMiniPlayer) 98.dp else 0.dp,
         LocalMiniPlayerSnackbarClearance provides if (miniPlayerVisible) {
             // Keep snackbars clear of the tray: its bottom lift plus its ~80dp card.

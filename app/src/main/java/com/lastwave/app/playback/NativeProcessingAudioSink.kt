@@ -90,6 +90,8 @@ class NativeProcessingAudioSink(
     val outputBufferSizing: OutputBufferSizing? = null,
 ) : AudioSink {
     private var activeDelegate: DefaultAudioSink = fallbackDelegate
+    private var hasSetPreferredDevice = false
+    private var lastPreferredDeviceId: Int? = null
     // Read on the main thread for the signal-path verdict, written on the
     // renderer thread — volatile so bypass/stale reads never go stale.
     @Volatile private var processingActive = false
@@ -1035,6 +1037,10 @@ class NativeProcessingAudioSink(
     }
 
     override fun setPreferredDevice(audioDeviceInfo: AudioDeviceInfo?) {
+        val targetId = audioDeviceInfo?.id
+        if (hasSetPreferredDevice && lastPreferredDeviceId == targetId) return
+        hasSetPreferredDevice = true
+        lastPreferredDeviceId = targetId
         usbOutput?.setDevice(audioDeviceInfo)
         enhancedDelegate.setPreferredDevice(audioDeviceInfo)
         fallbackDelegate.setPreferredDevice(audioDeviceInfo)

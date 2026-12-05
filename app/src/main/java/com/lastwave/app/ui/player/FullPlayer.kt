@@ -29,6 +29,7 @@ import com.lastwave.app.playback.haptics.MusicHapticsEngineMode
 import com.lastwave.app.playback.haptics.MusicHapticsIntensity
 import com.lastwave.app.playback.haptics.MusicHapticsMode
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.SpeakerPhone
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
@@ -514,6 +515,8 @@ internal fun FullPlayer(
     }
     var showTrackMenu by remember(track.videoId, track.title) { mutableStateOf(false) }
     var showSignalPath by remember { mutableStateOf(false) }
+    var showHandoffSheet by remember { mutableStateOf(false) }
+    val auraConnectManager = LocalAuraConnectManager.current
     val autoMixUi = remember { AutoMixPopupState() }
     val autoMixTracks = remember(state.queue, track) {
         if (track in state.queue) state.queue else state.queue + track
@@ -1190,7 +1193,7 @@ internal fun FullPlayer(
                                     if (currentTab == FullPlayerTab.LYRICS) {
                                         "${track.title} • ${track.artist}"
                                     } else {
-                                        state.sourceLabel.takeIf { it.isNotBlank() } ?: "LastWave"
+                                        state.sourceLabel.takeIf { it.isNotBlank() } ?: "Aura"
                                     },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = if (isThemeLight) Color(0xFF444448) else Color.White.copy(alpha = 0.70f),
@@ -1247,6 +1250,24 @@ internal fun FullPlayer(
                                             modifier = Modifier.size(22.dp),
                                         )
                                     }
+                                }
+                                LiquidGlassSurface(
+                                    onClick = hapticClick { showHandoffSheet = true },
+                                    shape = CircleShape,
+                                    color = liquidGlassContainerColor(if (isThemeLight) Color.Black.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.14f)),
+                                    contentColor = if (isThemeLight) Color(0xFF222226) else Color.White.copy(alpha = 0.94f),
+                                    glassModifier = Modifier.liquidGlassChrome(
+                                        CircleShape,
+                                        LocalLiquidGlass.current,
+                                        LiquidGlassPreset.FloatingControls,
+                                    ),
+                                    modifier = Modifier.size(44.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Filled.SpeakerPhone,
+                                        "Connect to device",
+                                        modifier = Modifier.size(22.dp),
+                                    )
                                 }
                                 LiquidGlassSurface(
                                     onClick = hapticClick { showTrackMenu = true },
@@ -2091,6 +2112,13 @@ internal fun FullPlayer(
         player = player,
         tracks = autoMixTracks,
     )
+    if (showHandoffSheet) {
+        AuraHandoffSheet(
+            connectManager = auraConnectManager,
+            hasLocalTrack = track.isLocal,
+            onDismiss = { showHandoffSheet = false },
+        )
+    }
     if (showSignalPath) {
         val dac = usbDac.dac
         val internalAvailability by player.internalDirectAvailability.collectAsStateWithLifecycle()

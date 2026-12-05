@@ -459,7 +459,7 @@ class YtMusicSyncManager @Inject constructor(
     }
 
     /**
-     * Mappings whose local playlist vanished mean "deleted in LastWave":
+     * Mappings whose local playlist vanished mean "deleted in Aura":
      * delete the remote mirror too. Persists once for all removals.
      */
     private suspend fun deleteOrphanedMirrors(mappings: MutableMap<Long, YtPlaylistMapping>, liveIds: Set<Long>) {
@@ -499,7 +499,7 @@ class YtMusicSyncManager @Inject constructor(
 
     /** The title YouTube stores for [title] (same cleanup as createRemotePlaylist). */
     private fun remoteTitleOf(title: String): String =
-        title.replace("<", "(").replace(">", ")").take(150).ifBlank { "LastWave Playlist" }.trim()
+        title.replace("<", "(").replace(">", ")").take(150).ifBlank { "Aura Playlist" }.trim()
 
     private fun Throwable.isAuthError(): Boolean =
         this is InnerTubeMusicApi.InnerTubeHttpException && (responseCode == 401 || responseCode == 403)

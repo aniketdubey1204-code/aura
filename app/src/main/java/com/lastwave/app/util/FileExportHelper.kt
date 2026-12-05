@@ -36,11 +36,11 @@ class FileExportHelper @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     companion object {
-        private const val PUBLIC_EXPORT_SUBDIR = "LastWave"
-        private const val PUBLIC_BACKUP_SUBDIR = "LastWave/Backups"
-        private const val PUBLIC_PLAYLIST_SUBDIR = "LastWave/Playlists"
-        private const val PLAYLIST_MIRROR_FILENAME = "lastwave-playlists.json"
-        private const val PLAYLIST_RECOVERY_FILENAME = "lastwave-playlists-recovery.json"
+        private const val PUBLIC_EXPORT_SUBDIR = "Aura"
+        private const val PUBLIC_BACKUP_SUBDIR = "Aura/Backups"
+        private const val PUBLIC_PLAYLIST_SUBDIR = "Aura/Playlists"
+        private const val PLAYLIST_MIRROR_FILENAME = "aura-playlists.json"
+        private const val PLAYLIST_RECOVERY_FILENAME = "aura-playlists-recovery.json"
         private const val MIRROR_PREFS = "playlist_file_mirror"
         private const val PRIVATE_MIRROR_DIR = "playlist-mirror"
         private const val MIRROR_URI_KEY = "persisted_uri"
@@ -146,7 +146,7 @@ class FileExportHelper @Inject constructor(
     fun shareFile(filename: String, content: String, mimeType: String) {
         // Diagnostics reports carry a timestamp in the name, so each share left a new
         // file in Documents forever. Drop old ones; the share sheet has long since read them.
-        documentsDir().listFiles { f -> f.name.startsWith("lastwave-diagnostics-") && f.lastModified() < System.currentTimeMillis() - 24 * 60 * 60 * 1000L }
+        documentsDir().listFiles { f -> f.name.startsWith("aura-diagnostics-") && f.lastModified() < System.currentTimeMillis() - 24 * 60 * 60 * 1000L }
             ?.forEach { it.delete() }
         val file = saveToDocuments(filename, content)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
@@ -272,7 +272,7 @@ class FileExportHelper @Inject constructor(
             val resolver = context.contentResolver
             val sanitized = sanitizeFilename(title)
             val filename = "lyrics_${sanitized}_${System.currentTimeMillis()}.png"
-            val relativePath = "${Environment.DIRECTORY_PICTURES}/LastWave"
+            val relativePath = "${Environment.DIRECTORY_PICTURES}/Aura"
 
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, filename)

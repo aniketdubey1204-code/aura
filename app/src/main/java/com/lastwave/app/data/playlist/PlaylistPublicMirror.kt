@@ -14,7 +14,7 @@ import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val MIRROR_TYPE = "lastwave-playlists"
+private const val MIRROR_TYPE = "aura-playlists"
 private const val MIRROR_SCHEMA = 4
 private const val TAG = "PlaylistPublicMirror"
 
@@ -86,7 +86,7 @@ class PlaylistPublicMirror @Inject constructor(
 
     suspend fun importAndMerge(content: String): Result<Int> = mutex.withLock {
         val mirror = decode(content)
-            ?: return@withLock Result.failure(IllegalArgumentException("Invalid LastWave playlist JSON"))
+            ?: return@withLock Result.failure(IllegalArgumentException("Invalid Aura playlist JSON"))
         try {
             dao.upsertAll(mirror.playlists.map { it.toEntity() })
             writeLocked(dao.getAll()).onFailure { error ->
