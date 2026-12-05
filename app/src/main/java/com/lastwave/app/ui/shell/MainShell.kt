@@ -179,10 +179,46 @@ class MainShellViewModel @Inject constructor(
     val appUpdateManager: com.lastwave.app.data.update.AppUpdateManager,
     val ytAuthManager: com.lastwave.app.data.ytmusic.YtMusicAuthManager,
     val settingsPreferences: com.lastwave.app.data.local.SettingsPreferences,
+    private val spotifyPreferences: com.lastwave.app.data.spotify.SpotifyPreferences,
+    private val spotifyAuthRepository: com.lastwave.app.data.spotify.SpotifyAuthRepository,
+    private val authRepository: com.lastwave.app.data.repository.AuthRepository,
+    private val lastFmAuthCallback: com.lastwave.app.data.repository.LastFmAuthCallbackCoordinator,
+    private val sessionPreferences: com.lastwave.app.data.local.SessionPreferences,
 ) : ViewModel() {
     val updateInfo = appUpdateManager.updateInfo
     val ytConnection = ytAuthManager.connection
     val settings = settingsPreferences.settings
+    val spotifyPhotoUrl: kotlinx.coroutines.flow.StateFlow<String?> = spotifyPreferences.photoUrl
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(
+                spotifyPreferences.isConnected,
+                spotifyPreferences.photoUrl,
+            ) { connected, photo -> connected to photo }
+                .collect { (connected, photo) ->
+                    if (connected && photo.isNullOrBlank()) {
+                        spotifyAuthRepository.fetchAndCacheUserProfile()
+                    }
+                }
+        }
+        viewModelScope.launch {
+            lastFmAuthCallback.pendingToken.collect { token ->
+                token ?: return@collect
+                // Give SettingsViewModel / AuthViewModel a moment to claim it first when active.
+                kotlinx.coroutines.delay(250L)
+                val stored = sessionPreferences.awaitLoadedSession()
+                if (!stored.hasApiKey) return@collect
+                if (lastFmAuthCallback.consumeIfPending(token)) {
+                    val result = authRepository.completeWebAuth(token)
+                    if (result.isSuccess) {
+                        runCatching { sessionPreferences.exitGuestMode() }
+                    }
+                }
+            }
+        }
+    }
 
     fun dismissUpdate(version: String) {
         appUpdateManager.dismissUpdate(version)
@@ -295,6 +331,9 @@ fun MainShell(
     var customDurationText by remember { mutableStateOf("") }
     val ytConnection by mainShellViewModel.ytConnection.collectAsStateWithLifecycle()
     val settings by mainShellViewModel.settings.collectAsStateWithLifecycle(initialValue = null)
+    val spotifyPhotoUrl by mainShellViewModel.spotifyPhotoUrl.collectAsStateWithLifecycle()
+    val fallbackAvatarUrl = ytConnection.photoUrl?.takeIf { ytConnection.isConnected && it.isNotBlank() }
+        ?: spotifyPhotoUrl?.takeIf { it.isNotBlank() }
     var promptDismissedThisSession by rememberSaveable { mutableStateOf(false) }
     var joinSupportDismissedThisSession by rememberSaveable { mutableStateOf(false) }
 
@@ -470,7 +509,7 @@ fun MainShell(
                             onOpenListeningStats = onOpenListeningStats,
                             onOpenFriends = onOpenFriends,
                             onOpenDownloads = onOpenDownloads,
-                            avatarUrl = ytConnection.photoUrl.takeIf { ytConnection.isConnected },
+                            avatarUrl = fallbackAvatarUrl,
                         )
                         MainTab.PLAYLISTS -> PlaylistScreen(
                             onOpenPlaylist = onOpenPlaylist,

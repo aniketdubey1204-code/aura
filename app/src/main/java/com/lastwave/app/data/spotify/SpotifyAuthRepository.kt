@@ -311,6 +311,38 @@ class SpotifyAuthRepository @Inject constructor(
         }
     }
 
+    /**
+     * Fetches the signed-in user's Spotify profile photo via `/v1/me` and
+     * caches it in [SpotifyPreferences] for avatar fallback when Last.fm / YT Music
+     * has no avatar.
+     */
+    suspend fun fetchAndCacheUserProfile(): String? = withContext(Dispatchers.IO) {
+        val token = getPersonalToken() ?: return@withContext null
+        val req = Request.Builder()
+            .url("https://api.spotify.com/v1/me")
+            .header("Authorization", "Bearer $token")
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json")
+            .build()
+        runCatching {
+            okHttpClient.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) return@use null
+                val body = res.body?.string().orEmpty()
+                val obj = org.json.JSONObject(body)
+                val images = obj.optJSONArray("images")
+                val url = if (images != null && images.length() > 0) {
+                    images.optJSONObject(0)?.optString("url")?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+                if (url != null) {
+                    spotifyPreferences.savePhotoUrl(url)
+                }
+                url
+            }
+        }.getOrNull()
+    }
+
     private companion object {
         private const val TAG = "SpotifyAuthRepo"
         private const val EXPIRY_GRACE_MS = 60_000L // Refresh 1 minute before expiry

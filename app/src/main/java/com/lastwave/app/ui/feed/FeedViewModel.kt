@@ -91,6 +91,8 @@ class FeedViewModel @Inject constructor(
     private val discoverRepository: com.lastwave.app.data.discover.DiscoverRepository,
     private val genresRepository: com.lastwave.app.data.generate.GenresRepository,
     private val previewQueueRepository: com.lastwave.app.data.queue.PreviewQueueRepository? = null,
+    private val spotifyPreferences: com.lastwave.app.data.spotify.SpotifyPreferences? = null,
+    private val spotifyAuthRepository: com.lastwave.app.data.spotify.SpotifyAuthRepository? = null,
 ) : ViewModel() {
 
     val previewQueues: StateFlow<List<com.lastwave.app.data.queue.PreviewQueue>> =
@@ -191,7 +193,7 @@ class FeedViewModel @Inject constructor(
                 _uiState.update { current ->
                     current.copy(
                         isLoading = cached == null,
-                        avatarUrl = if (connection.isConnected) (ytPhoto ?: current.avatarUrl) else null,
+                        avatarUrl = if (connection.isConnected) (ytPhoto ?: current.avatarUrl) else current.avatarUrl,
                         feedData = cached ?: FeedData(
                             isYtConnected = connection.isConnected,
                             ytAccountName = connection.accountName.takeIf { connection.isConnected },
@@ -213,9 +215,25 @@ class FeedViewModel @Inject constructor(
         }
         viewModelScope.launch {
             val stats = runCatching { homeRepository.fetchStats().getOrNull() }.getOrNull()
-            if (stats?.avatarUrl != null) {
+            if (!stats?.avatarUrl.isNullOrBlank()) {
                 _uiState.update { current ->
-                    if (current.avatarUrl.isNullOrBlank()) current.copy(avatarUrl = stats.avatarUrl) else current
+                    current.copy(avatarUrl = stats?.avatarUrl)
+                }
+            }
+        }
+        if (spotifyPreferences != null) {
+            viewModelScope.launch {
+                combine(spotifyPreferences.isConnected, spotifyPreferences.photoUrl) { connected, photo ->
+                    connected to photo
+                }.collect { (connected, photo) ->
+                    if (connected && photo.isNullOrBlank()) {
+                        spotifyAuthRepository?.fetchAndCacheUserProfile()
+                    }
+                    if (connected && !photo.isNullOrBlank()) {
+                        _uiState.update { current ->
+                            if (current.avatarUrl.isNullOrBlank()) current.copy(avatarUrl = photo) else current
+                        }
+                    }
                 }
             }
         }

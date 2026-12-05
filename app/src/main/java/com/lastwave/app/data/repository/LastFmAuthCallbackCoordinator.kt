@@ -20,7 +20,7 @@ class LastFmAuthCallbackCoordinator @Inject constructor() {
     @Synchronized
     fun capture(intent: Intent?): Boolean {
         val uri = intent?.data ?: return false
-        if (uri.scheme != "lastwave" || uri.host != "auth-callback") return false
+        if ((uri.scheme != "lastwave" && uri.scheme != "aura") || uri.host != "auth-callback") return false
 
         val token = uri.getQueryParameter("token")?.trim().orEmpty()
         if (token.isEmpty()) return false
@@ -38,5 +38,13 @@ class LastFmAuthCallbackCoordinator @Inject constructor() {
             _pendingToken.value = null
             lastAcceptedToken = null
         }
+    }
+
+    @Synchronized
+    fun consumeIfPending(token: String): Boolean {
+        if (_pendingToken.value != token) return false
+        _pendingToken.value = null
+        lastAcceptedToken = null
+        return true
     }
 }

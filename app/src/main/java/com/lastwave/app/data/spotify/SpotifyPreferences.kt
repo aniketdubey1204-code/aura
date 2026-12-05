@@ -54,6 +54,12 @@ class SpotifyPreferences @Inject constructor(
         .map { it.readSafely(PREFER_SPOTIFY_CANVAS_KEY) ?: true }
 
     val isConnected: Flow<Boolean> = spdc.map { !it.isNullOrBlank() }
+    val photoUrl: Flow<String?> = dataStore.data
+        .recoverPreferences("SpotifyPreferences")
+        .map { prefs ->
+            val connected = !prefs.readSafely(SP_DC_KEY).isNullOrBlank()
+            if (connected) prefs.readSafely(PHOTO_URL_KEY)?.takeIf { s -> s.isNotBlank() } else null
+        }
     /** The per-install device id the client-token profile presents. */
     val deviceId: Flow<String> = dataStore.data
         .recoverPreferences("SpotifyPreferences")
@@ -93,6 +99,13 @@ class SpotifyPreferences @Inject constructor(
             // Invalidate personal token so fresh one is generated with this sp_dc
             prefs.remove(PERSONAL_TOKEN_KEY)
             prefs.remove(PERSONAL_TOKEN_EXPIRES_KEY)
+            prefs.remove(PHOTO_URL_KEY)
+        }
+    }
+
+    suspend fun savePhotoUrl(photoUrl: String?) {
+        dataStore.edit { prefs ->
+            if (!photoUrl.isNullOrBlank()) prefs[PHOTO_URL_KEY] = photoUrl else prefs.remove(PHOTO_URL_KEY)
         }
     }
 
@@ -130,6 +143,7 @@ class SpotifyPreferences @Inject constructor(
             prefs.remove(PERSONAL_TOKEN_EXPIRES_KEY)
             prefs.remove(CLIENT_TOKEN_KEY)
             prefs.remove(CLIENT_TOKEN_EXPIRES_KEY)
+            prefs.remove(PHOTO_URL_KEY)
         }
     }
 
@@ -142,5 +156,6 @@ class SpotifyPreferences @Inject constructor(
         val CANVAS_ENABLED_KEY = booleanPreferencesKey("spotify_canvas_enabled")
         val PREFER_SPOTIFY_CANVAS_KEY = booleanPreferencesKey("spotify_prefer_canvas")
         val DEVICE_ID_KEY = stringPreferencesKey("spotify_device_id")
+        val PHOTO_URL_KEY = stringPreferencesKey("spotify_photo_url")
     }
 }

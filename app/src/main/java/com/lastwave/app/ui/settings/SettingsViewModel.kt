@@ -275,14 +275,21 @@ class SettingsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            session.collect { sess ->
-                if (sess.username.isNotBlank()) {
-                    homeRepository.fetchStats(sess.username).onSuccess { stats ->
-                        _avatarUrl.value = stats.avatarUrl
-                    }
+            kotlinx.coroutines.flow.combine(
+                session,
+                ytAuthManager.connection,
+                spotifyPreferences.photoUrl,
+            ) { sess, yt, spPhoto ->
+                Triple(sess, yt, spPhoto)
+            }.collect { (sess, yt, spPhoto) ->
+                val lfmAvatar = if (sess.username.isNotBlank()) {
+                    homeRepository.fetchStats(sess.username).getOrNull()?.avatarUrl?.takeIf { it.isNotBlank() }
                 } else {
-                    _avatarUrl.value = null
+                    null
                 }
+                val ytAvatar = yt.photoUrl?.takeIf { yt.isConnected && it.isNotBlank() }
+                val spAvatar = spPhoto?.takeIf { it.isNotBlank() }
+                _avatarUrl.value = lfmAvatar ?: ytAvatar ?: spAvatar
             }
         }
 
@@ -502,29 +509,34 @@ class SettingsViewModel @Inject constructor(
 
     init {
         // Complete Settings-initiated Last.fm web auth from the app callback.
-        // AuthViewModel observes the same singleton for the (legacy) login
-        // path; both funnel through AuthRepository.completeWebAuth.
+        // Do not gate on _lastFmAuthUrl because Android may recreate the Activity
+        // or ViewModel while the browser is open.
         viewModelScope.launch {
             authCallback.pendingToken.collect { token ->
                 token ?: return@collect
-                if (_lastFmAuthUrl.value == null && !_lastFmConnecting.value) return@collect
-                authCallback.consume(token)
-                _lastFmConnecting.value = true
-                try {
-                    val result = authRepository.completeWebAuth(token)
-                    if (result.isFailure) {
-                        _uiState.update {
-                            it.copy(toastMessage = result.exceptionOrNull()?.message ?: "Could not connect Last.fm")
-                        }
-                    } else {
-                        runCatching { sessionPreferences.exitGuestMode() }
-                        _uiState.update { it.copy(toastMessage = appContext.getString(com.lastwave.app.R.string.toast_lfm_ok)) }
-                    }
-                } finally {
-                    _lastFmConnecting.value = false
-                    _lastFmAuthUrl.value = null
-                }
+                completePendingLastFmToken(token)
             }
+        }
+    }
+
+    private suspend fun completePendingLastFmToken(token: String) {
+        val stored = sessionPreferences.awaitLoadedSession()
+        if (!stored.hasApiKey) return
+        if (!authCallback.consumeIfPending(token)) return
+        _lastFmConnecting.value = true
+        try {
+            val result = authRepository.completeWebAuth(token)
+            if (result.isFailure) {
+                _uiState.update {
+                    it.copy(toastMessage = result.exceptionOrNull()?.message ?: "Could not connect Last.fm")
+                }
+            } else {
+                runCatching { sessionPreferences.exitGuestMode() }
+                _uiState.update { it.copy(toastMessage = appContext.getString(com.lastwave.app.R.string.toast_lfm_ok)) }
+            }
+        } finally {
+            _lastFmConnecting.value = false
+            _lastFmAuthUrl.value = null
         }
     }
 
@@ -535,6 +547,7 @@ class SettingsViewModel @Inject constructor(
             _uiState.update { it.copy(toastMessage = appContext.getString(com.lastwave.app.R.string.toast_lfm_need_key)) }
             return
         }
+        _lastFmAuthUrl.value = null
         _lastFmAuthUrl.value = url
     }
 
@@ -545,7 +558,9 @@ class SettingsViewModel @Inject constructor(
 
     fun onReturnedFromBrowser() {
         authCallback.pendingToken.value?.let { token ->
-            // Collected by the init observer above; this is a resume fallback.
+            viewModelScope.launch {
+                completePendingLastFmToken(token)
+            }
         }
     }
 
