@@ -2115,9 +2115,9 @@ internal fun FullPlayer(
     if (showHandoffSheet) {
         AuraHandoffSheet(
             connectManager = auraConnectManager,
-            hasLocalTrack = track.playbackUrl.let {
+            hasLocalTrack = track.playbackUrl?.let {
                 it.startsWith("content://") || it.startsWith("file://") || it.startsWith("/")
-            },
+            } == true,
             onDismiss = { showHandoffSheet = false },
         )
     }
