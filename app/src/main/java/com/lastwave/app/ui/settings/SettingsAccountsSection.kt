@@ -426,6 +426,7 @@ internal fun LastFmIntegrationCard(
     onSaveKeys: (String, String) -> Unit,
     onRemoveKey: () -> Unit,
     onOpenCreateKeyPage: () -> Unit,
+    errorMessage: String? = null,
     isHighlighted: Boolean = false,
 ) {
     var showDisconnectConfirm by remember { mutableStateOf(false) }
@@ -533,6 +534,13 @@ internal fun LastFmIntegrationCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
 

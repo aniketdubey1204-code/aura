@@ -1491,22 +1491,6 @@ object SettingsSearchIndex {
             )
             add(
                 SettingsEntry(
-                    id = "about.more_apps",
-                    title = "More Apps from Clash Projects",
-                    subtitle = "Join @MaterialYouApp on Telegram to discover other applications",
-                    keywords = listOf(
-                        "more apps", "material you app", "other apps", "clash projects", "developer"
-                    ),
-                    icon = Icons.Filled.AutoAwesome,
-                    iconContainer = { MaterialTheme.colorScheme.primaryContainer },
-                    iconTint = { MaterialTheme.colorScheme.onPrimaryContainer },
-                    parentTab = SettingsTab.ABOUT,
-                    section = "About & Community",
-                    type = EntryType.ACTION,
-                )
-            )
-            add(
-                SettingsEntry(
                     id = "about.diagnostics",
                     title = "Export Diagnostics & Logs",
                     subtitle = "Export diagnostic report, crash logs, and hardware device info",
@@ -1543,7 +1527,7 @@ object SettingsSearchIndex {
                 SettingsEntry(
                     id = "about.source_code",
                     title = "Open Source Code",
-                    subtitle = "View repository at github.com/Clash-Projects/Aura-native",
+                    subtitle = "View repository at github.com/aniketdubey1204-code/aura",
                     keywords = listOf(
                         "source code", "github", "open source", "repository", "gpl", "license",
                         "contribute", "git"
@@ -1560,7 +1544,7 @@ object SettingsSearchIndex {
                 SettingsEntry(
                     id = "about.desktop_app",
                     title = "Download Desktop App",
-                    subtitle = "View repository at github.com/Clash-Projects/Aura-Desktop",
+                    subtitle = "View repository at github.com/aniketdubey1204-code/Aura-Desktop",
                     keywords = listOf(
                         "desktop", "pc", "windows", "mac", "linux", "electron", "github", "clash-projects",
                         "download"

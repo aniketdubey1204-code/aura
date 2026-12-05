@@ -484,9 +484,11 @@ class SettingsViewModel @Inject constructor(
         val key = apiKey.trim()
         val secret = apiSecret.trim()
         if (key.length < 16 || secret.length < 16) {
+            _lastFmError.value = appContext.getString(com.lastwave.app.R.string.toast_key_short)
             _uiState.update { it.copy(toastMessage = appContext.getString(com.lastwave.app.R.string.toast_key_short)) }
             return
         }
+        _lastFmError.value = null
         launchSettingsAction("save API credentials") {
             authRepository.saveApiCredentials(key, secret)
             _uiState.update { it.copy(toastMessage = appContext.getString(com.lastwave.app.R.string.toast_key_saved)) }
@@ -495,6 +497,7 @@ class SettingsViewModel @Inject constructor(
 
     /** Forgets the saved key (e.g. it was revoked). Reconnecting needs a key again. */
     fun clearApiKey() {
+        _lastFmError.value = null
         launchSettingsAction("remove the API key") {
             sessionPreferences.setApiCredentials("", "")
             _uiState.update { it.copy(toastMessage = appContext.getString(com.lastwave.app.R.string.toast_key_removed)) }
@@ -504,6 +507,12 @@ class SettingsViewModel @Inject constructor(
     /** Pending Last.fm web-auth URL for Settings to open in Custom Tabs. Null when idle. */
     private val _lastFmAuthUrl = MutableStateFlow<String?>(null)
     val lastFmAuthUrl: StateFlow<String?> = _lastFmAuthUrl.asStateFlow()
+
+    private val _lastFmLaunchEvents = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val lastFmLaunchEvents: kotlinx.coroutines.flow.SharedFlow<String> = _lastFmLaunchEvents
+
+    private val _lastFmError = MutableStateFlow<String?>(null)
+    val lastFmError: StateFlow<String?> = _lastFmError.asStateFlow()
 
     private val _lastFmConnecting = MutableStateFlow(false)
     val lastFmConnecting: StateFlow<Boolean> = _lastFmConnecting.asStateFlow()
@@ -525,13 +534,15 @@ class SettingsViewModel @Inject constructor(
         if (!stored.hasApiKey) return
         if (!authCallback.consumeIfPending(token)) return
         _lastFmConnecting.value = true
+        _lastFmError.value = null
         try {
             val result = authRepository.completeWebAuth(token)
             if (result.isFailure) {
-                _uiState.update {
-                    it.copy(toastMessage = result.exceptionOrNull()?.message ?: "Could not connect Last.fm")
-                }
+                val msg = result.exceptionOrNull()?.message ?: "Could not connect Last.fm"
+                _lastFmError.value = msg
+                _uiState.update { it.copy(toastMessage = msg) }
             } else {
+                _lastFmError.value = null
                 runCatching { sessionPreferences.exitGuestMode() }
                 _uiState.update { it.copy(toastMessage = appContext.getString(com.lastwave.app.R.string.toast_lfm_ok)) }
             }
@@ -541,15 +552,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Starts Last.fm web auth; the URL flows to Settings via [lastFmAuthUrl]. */
+    /** Starts Last.fm web auth; the URL flows to Settings via [lastFmLaunchEvents]. */
     fun beginLastFmConnect() {
         val url = authRepository.authUrl()
         if (url == null) {
-            _uiState.update { it.copy(toastMessage = appContext.getString(com.lastwave.app.R.string.toast_lfm_need_key)) }
+            val msg = appContext.getString(com.lastwave.app.R.string.toast_lfm_need_key)
+            _lastFmError.value = msg
+            _uiState.update { it.copy(toastMessage = msg) }
             return
         }
-        _lastFmAuthUrl.value = null
+        _lastFmError.value = null
         _lastFmAuthUrl.value = url
+        _lastFmLaunchEvents.tryEmit(url)
     }
 
     fun cancelLastFmConnect() {

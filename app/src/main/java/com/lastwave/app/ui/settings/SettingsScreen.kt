@@ -432,12 +432,13 @@ fun SettingsScreen(
     val hasApiKey by viewModel.hasApiKey.collectAsStateWithLifecycle()
     val lastFmAuthUrl by viewModel.lastFmAuthUrl.collectAsStateWithLifecycle()
     val lastFmConnecting by viewModel.lastFmConnecting.collectAsStateWithLifecycle()
+    val lastFmError by viewModel.lastFmError.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     // Last.fm web auth (Settings → Integrations): open the auth URL in Custom
-    // Tabs the moment SettingsViewModel produces one.
-    androidx.compose.runtime.LaunchedEffect(lastFmAuthUrl) {
-        lastFmAuthUrl?.let { url ->
+    // Tabs whenever SettingsViewModel emits a launch event.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        viewModel.lastFmLaunchEvents.collect { url ->
             runCatching {
                 androidx.browser.customtabs.CustomTabsIntent.Builder().build()
                     .launchUrl(context, android.net.Uri.parse(url))
@@ -446,6 +447,9 @@ fun SettingsScreen(
                 viewModel.cancelLastFmConnect()
             }
         }
+    }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        viewModel.onReturnedFromBrowser()
     }
     var showQualityDialog by remember { mutableStateOf(false) }
     var editingCellularQuality by remember { mutableStateOf(false) }
@@ -1954,6 +1958,7 @@ fun SettingsScreen(
                         connecting = lastFmConnecting,
                         awaitingApproval = lastFmAuthUrl != null,
                         hasApiKey = hasApiKey,
+                        errorMessage = lastFmError,
                         isHighlighted = (highlightedSettingId in listOf("lastfm.connect", "lastfm.api_credentials")),
                         onConnect = { viewModel.beginLastFmConnect() },
                         onCancel = viewModel::cancelLastFmConnect,
@@ -2350,9 +2355,9 @@ fun SettingsScreen(
                                 iconContainer = MaterialTheme.colorScheme.secondaryContainer,
                                 iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 title = stringResource(R.string.settings_source_code),
-                                subtitle = "github.com/Clash-Projects/Aura-native",
+                                subtitle = "github.com/aniketdubey1204-code/aura",
                                 onClick = {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Clash-Projects/Aura-native"))
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aniketdubey1204-code/aura"))
                                     if (!startActivitySafely(context, intent)) {
                                         viewModel.showToast(context.getString(R.string.toast_no_browser_plain))
                                     }
@@ -2365,9 +2370,9 @@ fun SettingsScreen(
                                 iconContainer = MaterialTheme.colorScheme.secondaryContainer,
                                 iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
                                 title = stringResource(R.string.settings_desktop_app),
-                                subtitle = "github.com/Clash-Projects/Aura-Desktop",
+                                subtitle = "github.com/aniketdubey1204-code/Aura-Desktop",
                                 onClick = {
-                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Clash-Projects/Aura-Desktop"))
+                                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/aniketdubey1204-code/Aura-Desktop"))
                                     if (!startActivitySafely(context, intent)) {
                                         viewModel.showToast(context.getString(R.string.toast_no_browser_plain))
                                     }
@@ -2377,18 +2382,6 @@ fun SettingsScreen(
                             )
                         }
                     }
-
-                    Spacer(Modifier.height(14.dp))
-                    SectionLabel("More from us")
-                    Spacer(Modifier.height(8.dp))
-                    MoreFromUsCard(
-                        onOpenUrl = { url ->
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                            if (!startActivitySafely(context, intent)) {
-                                viewModel.showToast(context.getString(R.string.toast_no_browser_plain))
-                            }
-                        }
-                    )
                 }
             }
                     }
