@@ -116,14 +116,21 @@ class HomeRepository @Inject constructor(
     private suspend fun requireSession(): com.lastwave.app.data.local.SessionData =
         sessionPreferences.awaitLoadedSession()
 
+    private fun extractBodyOrThrow(response: retrofit2.Response<okhttp3.ResponseBody>): String {
+        val body = response.body()?.string()?.takeIf { it.isNotBlank() }
+            ?: response.errorBody()?.string()?.takeIf { it.isNotBlank() }
+        if (body.isNullOrBlank()) {
+            throw LastFmException("Last.fm HTTP ${response.code()}")
+        }
+        if (!response.isSuccessful) {
+            throw parseLastFmError(body) ?: LastFmException("Last.fm HTTP ${response.code()}")
+        }
+        return body
+    }
+
     private suspend fun fetchStatsBody(params: Map<String, String>): Result<String> = try {
         val response = api.get(params)
-        val body = response.body()?.string()
-        if (body.isNullOrBlank()) {
-            Result.failure(LastFmException("Last.fm HTTP ${response.code()}"))
-        } else {
-            Result.success(body)
-        }
+        Result.success(extractBodyOrThrow(response))
     } catch (e: CancellationException) {
         currentCoroutineContext().ensureActive()
         Result.failure(e)
@@ -211,7 +218,7 @@ class HomeRepository @Inject constructor(
                     "format" to "json",
                 )
             )
-            val body = response.body()?.string() ?: throw LastFmException("Empty response from Last.fm")
+            val body = extractBodyOrThrow(response)
             val parsed = json.decodeFromString<RecentTracksEnvelope>(body)
             if (parsed.error != null || parsed.recenttracks == null) {
                 throw LastFmException(LastFmErrors.friendlyMessage(parsed.error, parsed.message), parsed.error)
@@ -395,7 +402,7 @@ class HomeRepository @Inject constructor(
                 )
             )
         }
-        val body = response.body()?.string() ?: throw LastFmException("Empty response from Last.fm")
+        val body = extractBodyOrThrow(response)
         val parsed = json.decodeFromString<TopTracksFullEnvelope>(body)
         if (parsed.error != null) {
             throw LastFmException(LastFmErrors.friendlyMessage(parsed.error, parsed.message), parsed.error)
@@ -442,7 +449,7 @@ class HomeRepository @Inject constructor(
                 )
             )
         }
-        val body = response.body()?.string() ?: throw LastFmException("Empty response from Last.fm")
+        val body = extractBodyOrThrow(response)
         val jsonElem = json.parseToJsonElement(body).jsonObject
         if (jsonElem.containsKey("error")) {
             val errCode = jsonElem["error"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
@@ -497,7 +504,7 @@ class HomeRepository @Inject constructor(
                     "format" to "json",
                 )
             )
-            val body = response.body()?.string() ?: throw LastFmException("Empty response from Last.fm")
+            val body = extractBodyOrThrow(response)
             val jsonElem = json.parseToJsonElement(body).jsonObject
             if (jsonElem.containsKey("error")) {
                 val errCode = jsonElem["error"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
@@ -619,7 +626,7 @@ class HomeRepository @Inject constructor(
                 "format" to "json",
             )
         )
-        val body = response.body()?.string() ?: throw LastFmException("Empty response from Last.fm")
+        val body = extractBodyOrThrow(response)
         val parsed = json.decodeFromString<FriendsEnvelope>(body)
         if (parsed.error != null) {
             throw LastFmException(LastFmErrors.friendlyMessage(parsed.error, parsed.message), parsed.error)

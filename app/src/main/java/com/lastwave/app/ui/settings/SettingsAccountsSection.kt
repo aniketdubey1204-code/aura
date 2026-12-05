@@ -542,13 +542,17 @@ internal fun LastFmIntegrationCard(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+            } else if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
 
-            if (!isConnected) {
-                // ── Bring-your-own-key (required, no shared key): Last.fm
-                //    rate-limits per API key, so each person adds their own key
-                //    here before connecting.
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // ── Bring-your-own-key (required, no shared key): always accessible
+            //    so users can replace an invalid/suspended key without disconnecting.
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -609,12 +613,11 @@ internal fun LastFmIntegrationCard(
                     TextButton(onClick = onOpenCreateKeyPage) {
                         Text(stringResource(R.string.set_lfm_get))
                     }
-                } else {
+                } else if (!isConnected) {
                     TextButton(onClick = onOpenCreateKeyPage) {
                         Text(stringResource(R.string.set_lfm_how))
                     }
                 }
-            }
             }
         }
     }

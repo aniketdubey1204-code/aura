@@ -252,6 +252,7 @@ fun HomeScreen(
             val localBanner: @Composable () -> Unit = {
                 LocalStatsBanner(
                     isOfflineFallback = uiState.isLastFmConnected,
+                    fallbackReason = uiState.lastFmFallbackReason,
                     onClick = if (uiState.isLastFmConnected) viewModel::refresh else onOpenSettings,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
                 )

@@ -149,6 +149,7 @@ import kotlinx.coroutines.flow.map
 @Composable
 internal fun LocalStatsBanner(
     isOfflineFallback: Boolean = false,
+    fallbackReason: String? = null,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -164,7 +165,9 @@ internal fun LocalStatsBanner(
         ) {
             Text(
                 if (isOfflineFallback) {
-                    "Last.fm unreachable \u2014 showing local plays \u00b7 Tap to retry"
+                    val reason = fallbackReason?.takeIf { it.isNotBlank() }
+                    if (reason != null) "$reason \u00b7 Tap to retry"
+                    else "Last.fm unreachable \u2014 showing local plays \u00b7 Tap to retry"
                 } else {
                     "Connect Last.fm in Settings to sync global scrobbles"
                 },

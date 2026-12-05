@@ -283,11 +283,18 @@ class SettingsViewModel @Inject constructor(
             ) { sess, yt, spPhoto ->
                 Triple(sess, yt, spPhoto)
             }.collect { (sess, yt, spPhoto) ->
-                val lfmAvatar = if (sess.username.isNotBlank()) {
-                    homeRepository.fetchStats(sess.username).getOrNull()?.avatarUrl?.takeIf { it.isNotBlank() }
+                val lfmResult = if (sess.username.isNotBlank()) {
+                    homeRepository.fetchStats(sess.username)
                 } else {
                     null
                 }
+                val lfmErr = lfmResult?.exceptionOrNull()?.message
+                if (lfmErr != null) {
+                    _lastFmError.value = lfmErr
+                } else if (lfmResult?.isSuccess == true) {
+                    _lastFmError.value = null
+                }
+                val lfmAvatar = lfmResult?.getOrNull()?.avatarUrl?.takeIf { it.isNotBlank() }
                 val ytAvatar = yt.photoUrl?.takeIf { yt.isConnected && it.isNotBlank() }
                 val spAvatar = spPhoto?.takeIf { it.isNotBlank() }
                 _avatarUrl.value = lfmAvatar ?: ytAvatar ?: spAvatar

@@ -75,6 +75,7 @@ data class HomeUiState(
      * while signed in, so Stats can recover without requiring a relogin.
      */
     val isLastFmConnected: Boolean = false,
+    val lastFmFallbackReason: String? = null,
 ) {
     val isViewingFriend: Boolean get() = viewingUsername.isNotBlank() && viewingUsername != username
 
@@ -421,6 +422,7 @@ class HomeViewModel @Inject constructor(
                 },
                 isLocalStatsMode = false,
                 isLastFmConnected = connected,
+                lastFmFallbackReason = null,
                 error = null,
             )
         }
@@ -433,7 +435,11 @@ class HomeViewModel @Inject constructor(
      * time directly from the local Room database (saved playlists + liked +
      * downloads). Used when Last.fm is disconnected or temporarily unreachable.
      */
-    private suspend fun tryLoadLocalStats(username: String, isConnected: Boolean): Boolean {
+    private suspend fun tryLoadLocalStats(
+        username: String,
+        isConnected: Boolean,
+        fallbackReason: String? = null,
+    ): Boolean {
         val local = runCatching { localStatsRepository.load() }.getOrNull() ?: return false
         cachedTopTracks = local.topTracks
         fallbackForcedMostPlayed = true
@@ -457,6 +463,7 @@ class HomeViewModel @Inject constructor(
                 totalPages = 1,
                 isLocalStatsMode = true,
                 isLastFmConnected = isConnected,
+                lastFmFallbackReason = fallbackReason,
                 error = null,
             )
         }
@@ -559,12 +566,15 @@ class HomeViewModel @Inject constructor(
                 val connected = isLastFmUsername(session.username) && session.apiKey.isNotBlank()
                 if (connected) {
                     var recovered = false
+                    var failureReason: String? = null
                     homeRepository.fetchInitialData(username = session.username, forceRefresh = true)
                         .onSuccess { data ->
                             applyLastFmInitialData(session.username, data, connected = true)
                             recovered = true
                         }
+                        .onFailure { failureReason = it.message }
                     if (recovered) return@launch
+                    _uiState.update { it.copy(lastFmFallbackReason = failureReason) }
                 }
                 try {
                     val local = localStatsRepository.load()
@@ -779,7 +789,7 @@ class HomeViewModel @Inject constructor(
                     // Own profile failing (e.g. offline / cold-start timeout)
                     // degrades to local mode; friend failures stay errors.
                     if (isOwnProfile) {
-                        if (!tryLoadLocalStats(username, isConnected = connected)) {
+                        if (!tryLoadLocalStats(username, isConnected = connected, fallbackReason = e.message)) {
                             _uiState.update {
                                 it.copy(isLoading = false, error = e.message ?: "Couldn't load that profile")
                             }
