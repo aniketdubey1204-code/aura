@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 @HiltAndroidApp
-class LastWaveApplication : Application(), ImageLoaderFactory {
+class AuraApplication : Application(), ImageLoaderFactory {
 
     @Inject lateinit var themeRepository: dagger.Lazy<ThemeRepository>
     @Inject lateinit var applicationScope: CoroutineScope
@@ -45,6 +45,7 @@ class LastWaveApplication : Application(), ImageLoaderFactory {
     @Inject lateinit var discordPresenceManager: dagger.Lazy<com.lastwave.app.presence.DiscordPresenceManager>
     @Inject lateinit var appLocaleManager: dagger.Lazy<com.lastwave.app.util.AppLocaleManager>
     @Inject lateinit var settingsPreferences: SettingsPreferences
+    @Inject lateinit var auraConnectManager: dagger.Lazy<com.lastwave.app.playback.connect.AuraConnectManager>
 
     @Volatile private var cacheTrackingImageLoader: ImageLoader? = null
     private val artworkCacheRefreshAt = AtomicLong(0L)
@@ -78,6 +79,8 @@ class LastWaveApplication : Application(), ImageLoaderFactory {
         // On-demand lyric translation/romanization keeps its bounded result
         // cache under the app cache directory so Android may reclaim it.
         runCatching { com.lastwave.app.data.lyrics.LyricsTranslation.cacheDir = cacheDir }
+        runCatching { com.lastwave.app.data.music.innerTubeDiskCacheDir = cacheDir }
+        runCatching { auraConnectManager.get().start() }
         // First-song OPUS warmup: visitorData + NewPipe + BotGuard must be
         // ready before the first tap, not 2.5s after. Immediate and never
         // throws; the delayed block below keeps the rest lazy.

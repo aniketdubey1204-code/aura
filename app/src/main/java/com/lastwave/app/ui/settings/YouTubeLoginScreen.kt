@@ -73,15 +73,6 @@ fun YouTubeLoginScreen(
     var showCookieDialog by remember { mutableStateOf(false) }
     var activeWebView by remember { mutableStateOf<WebView?>(null) }
 
-    LaunchedEffect(Unit) {
-        runCatching {
-            val cm = CookieManager.getInstance()
-            cm.removeAllCookies(null)
-            cm.flush()
-            android.webkit.WebStorage.getInstance().deleteAllData()
-        }
-    }
-
     LaunchedEffect(state.connectedName, state.verifying, activeWebView) {
         if (state.connectedName != null || state.verifying) return@LaunchedEffect
         while (true) {
@@ -143,9 +134,9 @@ fun YouTubeLoginScreen(
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.databaseEnabled = true
-                        clearCache(true)
-                        clearHistory()
-                        clearFormData()
+                        settings.saveFormData = true
+                        settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                        importantForAutofill = android.view.View.IMPORTANT_FOR_AUTOFILL_YES
                         // Google blocks the default WebView user agent on
                         // accounts.google.com ("may not be secure"). Stripping
                         // embedded WebView markers ("; wv" and "Version/4.0" / "Version/X.X")
@@ -395,7 +386,7 @@ fun YouTubeLoginScreen(
 }
 
 private const val LOGIN_URL =
-    "https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F&hl=en"
+    "https://accounts.google.com/AccountChooser?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26app%3Ddesktop%26hl%3Den%26next%3Dhttps%253A%252F%252Fmusic.youtube.com%252F&hl=en"
 
 private fun hasSessionTokens(cookies: String?): Boolean {
     if (cookies.isNullOrBlank()) return false

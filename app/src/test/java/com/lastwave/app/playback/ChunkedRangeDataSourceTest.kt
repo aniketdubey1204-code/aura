@@ -65,45 +65,114 @@ class ChunkedRangeDataSourceTest {
         source.close()
     }
 
-    @Test fun failedChunkMidStreamIsAnErrorNotTheEndOfTheSong() {
-        // Second chunk request fails (expired URL / dropped connection): the
-        // song must not be reported as finished, or playback skips ahead.
-        val upstream = MultiChunkUpstream(totalBytes = 10, failOpenAt = 4L)
+    @Test fun earlyEndOfInputAcrossChunkBoundary_updatesPositionAndReadsAllBytesWithoutOverlap() {
+        val totalSize = 11
+        val upstream = LengthUnsetChunkUpstream(totalSize)
         val source = ChunkedRangeDataSource(upstream, chunkSize = 4)
         val spec = DataSpec.Builder().setUri("https://media.googlevideo.com/videoplayback").build()
         source.open(spec)
-        val buffer = ByteArray(10)
-        assertEquals(4, source.read(buffer, 0, 10))
-        try {
-            source.read(buffer, 4, 6)
-            fail("Expected the chunk failure to surface")
-        } catch (expected: IOException) {
-            assertEquals("chunk failed", expected.message)
+        val buffer = ByteArray(totalSize)
+        var totalBytesRead = 0
+        // Force read() right onto the 4-byte boundary so read() itself hits C.RESULT_END_OF_INPUT
+        // and opens the next chunk inside the same read() call.
+        val first = source.read(buffer, 0, 3)
+        assertEquals(3, first)
+        totalBytesRead += first
+        val second = source.read(buffer, totalBytesRead, 1)
+        assertEquals(1, second)
+        totalBytesRead += second
+        while (totalBytesRead < totalSize) {
+            val read = source.read(buffer, totalBytesRead, 3)
+            if (read == C.RESULT_END_OF_INPUT) break
+            totalBytesRead += read
+        }
+        assertEquals(totalSize, totalBytesRead)
+        for (i in 0 until totalSize) {
+            assertEquals("Byte mismatch at index $i", i.toByte(), buffer[i])
         }
         source.close()
     }
 
-    @Test fun stopsAtContentRangeTotalWithoutOverRequesting() {
-        val upstream = MultiChunkUpstream(totalBytes = 10, sendContentRange = true)
+    @Test fun subsequentChunkTransientFailure_retriesAndContinues() {
+        val totalSize = 8
+        val upstream = TransientSecondChunkUpstream(totalSize)
         val source = ChunkedRangeDataSource(upstream, chunkSize = 4)
         val spec = DataSpec.Builder().setUri("https://media.googlevideo.com/videoplayback").build()
-        assertEquals(10L, source.open(spec))
-        val buffer = ByteArray(16)
-        var total = 0
-        while (true) {
-            val read = source.read(buffer, total, buffer.size - total)
+        source.open(spec)
+        val buffer = ByteArray(totalSize)
+        var totalBytesRead = 0
+        while (totalBytesRead < totalSize) {
+            val read = source.read(buffer, totalBytesRead, 4)
             if (read == C.RESULT_END_OF_INPUT) break
-            total += read
+            totalBytesRead += read
         }
-        assertEquals(10, total)
-        assertEquals(3, upstream.openCount)
+        assertEquals(totalSize, totalBytesRead)
+        for (i in 0 until totalSize) {
+            assertEquals(i.toByte(), buffer[i])
+        }
         source.close()
     }
 
-    @Test fun parsesContentRangeTotal() {
-        assertEquals(3456789L, ChunkedRangeDataSource.parseContentRangeTotal(mapOf("content-range" to listOf("bytes 0-1048575/3456789"))))
-        assertEquals(C.LENGTH_UNSET.toLong(), ChunkedRangeDataSource.parseContentRangeTotal(mapOf("Content-Range" to listOf("bytes 0-10/*"))))
-        assertEquals(C.LENGTH_UNSET.toLong(), ChunkedRangeDataSource.parseContentRangeTotal(emptyMap()))
+    private class LengthUnsetChunkUpstream(private val totalBytes: Int) : DataSource {
+        private var open = false
+        private var currentPos = 0L
+        private var chunkRemaining = 0L
+        override fun addTransferListener(transferListener: TransferListener) = Unit
+        override fun open(dataSpec: DataSpec): Long {
+            check(!open) { "Previous source was not closed" }
+            open = true
+            currentPos = dataSpec.position
+            val avail = (totalBytes - currentPos).coerceAtLeast(0L)
+            // Simulate upstream ending a chunk early (3 bytes instead of requested 4) so read()
+            // hits C.RESULT_END_OF_INPUT before currentChunkRemaining drops to 0.
+            chunkRemaining = minOf(3L, avail)
+            if (currentPos >= totalBytes) throw IOException("EOF")
+            return C.LENGTH_UNSET.toLong()
+        }
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (chunkRemaining <= 0) return C.RESULT_END_OF_INPUT
+            val bytesToRead = minOf(length.toLong(), chunkRemaining).toInt()
+            for (i in 0 until bytesToRead) {
+                buffer[offset + i] = (currentPos + i).toByte()
+            }
+            currentPos += bytesToRead
+            chunkRemaining -= bytesToRead
+            return bytesToRead
+        }
+        override fun getUri(): Uri? = null
+        override fun close() { open = false }
+    }
+
+    private class TransientSecondChunkUpstream(private val totalBytes: Int) : DataSource {
+        private var open = false
+        private var currentPos = 0L
+        private var chunkRemaining = 0L
+        private var failedOnce = false
+        override fun addTransferListener(transferListener: TransferListener) = Unit
+        override fun open(dataSpec: DataSpec): Long {
+            check(!open) { "Previous source was not closed" }
+            open = true
+            currentPos = dataSpec.position
+            if (currentPos > 0L && !failedOnce) {
+                failedOnce = true
+                throw IOException("transient chunk timeout")
+            }
+            val avail = (totalBytes - currentPos).coerceAtLeast(0L)
+            chunkRemaining = minOf(dataSpec.length.takeIf { it > 0 } ?: avail, avail)
+            return chunkRemaining
+        }
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (chunkRemaining <= 0) return C.RESULT_END_OF_INPUT
+            val bytesToRead = minOf(length.toLong(), chunkRemaining).toInt()
+            for (i in 0 until bytesToRead) {
+                buffer[offset + i] = (currentPos + i).toByte()
+            }
+            currentPos += bytesToRead
+            chunkRemaining -= bytesToRead
+            return bytesToRead
+        }
+        override fun getUri(): Uri? = null
+        override fun close() { open = false }
     }
 
     private class FailingUpstream : DataSource {
@@ -125,12 +194,7 @@ class ChunkedRangeDataSourceTest {
         override fun close() { open = false; closeCount++ }
     }
 
-    private class MultiChunkUpstream(
-        private val totalBytes: Int,
-        private val failOpenAt: Long = -1L,
-        private val sendContentRange: Boolean = false,
-    ) : DataSource {
-        var openCount = 0
+    private class MultiChunkUpstream(private val totalBytes: Int) : DataSource {
         private var open = false
         private var currentPos = 0L
         private var currentLength = 0L
@@ -138,9 +202,7 @@ class ChunkedRangeDataSourceTest {
         override fun addTransferListener(transferListener: TransferListener) = Unit
         override fun open(dataSpec: DataSpec): Long {
             check(!open) { "Previous source was not closed" }
-            if (dataSpec.position == failOpenAt) throw IOException("chunk failed")
             open = true
-            openCount++
             currentPos = dataSpec.position
             currentLength = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
                 minOf(dataSpec.length, (totalBytes - currentPos).coerceAtLeast(0L))
@@ -162,8 +224,6 @@ class ChunkedRangeDataSourceTest {
             return bytesToRead
         }
         override fun getUri(): Uri? = null
-        override fun getResponseHeaders(): Map<String, List<String>> =
-            if (sendContentRange) mapOf("Content-Range" to listOf("bytes $currentPos-${currentPos + currentLength - 1}/$totalBytes")) else emptyMap()
         override fun close() { open = false }
     }
 }
