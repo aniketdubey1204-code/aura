@@ -292,6 +292,8 @@ fun SpotifyLoginScreen(
                                 // The WebView must fill the holder: a
                                 // wrap-content child measures to zero height
                                 // and the page never appears.
+                                isFocusable = true
+                                isFocusableInTouchMode = true
                                 layoutParams = ViewGroup.LayoutParams(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.MATCH_PARENT,
@@ -398,16 +400,18 @@ fun SpotifyLoginScreen(
                                     }
                                 }
 
-                                // Start from a clean jar. This has to happen here, right
-                                // before the page is asked for: a session left behind by an
-                                // earlier attempt would otherwise be picked up as if the user
-                                // had just signed in, and wiping it later would race the
-                                // response that sets the session cookies.
-                                runCatching {
-                                    val cm = CookieManager.getInstance()
-                                    cm.removeAllCookies(null)
-                                    cm.flush()
-                                    WebStorage.getInstance().deleteAllData()
+                                // Preserve Google & other trusted-device cookies so "Continue with Google"
+                                // reuses the existing Google session and Autofill works without new-device prompts.
+                                // When not yet connected, only clear stale sp_dc on Spotify domains so an old
+                                // anonymous/logged-out sp_dc is not misread as a fresh sign-in.
+                                if (!isConnected) {
+                                    runCatching {
+                                        val cm = CookieManager.getInstance()
+                                        for (domain in listOf("https://spotify.com", "https://accounts.spotify.com", "https://open.spotify.com")) {
+                                            cm.setCookie(domain, "sp_dc=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/")
+                                        }
+                                        cm.flush()
+                                    }
                                 }
 
                                 loadUrl(SpotifyLoginUrls.LOGIN_URL)

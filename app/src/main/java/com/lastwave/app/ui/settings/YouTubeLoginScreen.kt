@@ -130,6 +130,8 @@ fun YouTubeLoginScreen(
                             createdWebView = it
                             activeWebView = it
                         }.apply {
+                        isFocusable = true
+                        isFocusableInTouchMode = true
                         @SuppressLint("SetJavaScriptEnabled")
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
